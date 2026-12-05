@@ -25,7 +25,7 @@ BEGIN
         RAISE EXCEPTION 'Unexpected event distribution';
     END IF;
     RAISE NOTICE 'PASS: event distribution';
--- check if there exists an entry such that it doesnt have any entry coming before it in the chain
+    -- Check that later events have the required earlier events in the same transaction.
     IF EXISTS (
         SELECT 1 FROM user_events e
         WHERE e.event_type IN ('cart_added', 'purchase_completed')

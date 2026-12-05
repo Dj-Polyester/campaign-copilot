@@ -52,3 +52,87 @@ REST API'da client bir istek gönderir, backend işlemi gerçekleştirir, cevap 
 ### 2.7. Docker Compose + Makefile
 
 Docker Compose ve make test case gereksinimleridir.
+
+### 2.8. Kampanya segmentleri için JSON sorgu dili
+
+Case gereği, doğal dille verilen kampanya tanımından üretilen sorgunun JSON biçiminde olması gerekiyor. Amacım, az sayıda terimi bir araya getirerek karmaşık kampanya koşullarını ifade edebilen, okunması ve hata ayıklaması kolay bir sorgu dili tasarlamaktı. JSON’un yapısını tasarlarken SQL sözdizimine olabildiğince sadık kaldım. Örneğin bir alt sorgunun `select`, `from` ve `where` bölümleri JSON’da da açıkça görülüyor. Böylece beklenmedik bir sonuç aldığımda Claude’un ürettiği JSON ile PostgreSQL’de çalıştırılan SQL’i yan yana okuyup hatanın hangi koşuldan kaynaklandığını izleyebiliyorum.
+
+Bu sorgu dilini kampanyanın hedeflediği kullanıcıları bulmak için tasarladım. Bu yüzden her dış sorgunun temeli `SELECT users.phone, users.email FROM users`. Kampanyaya göre değişen kısım, hangi kullanıcıların bu sonuca gireceği. Örneğin satın alma koşulunu değerlendirirken olay ve ürün tablolarına başvurabiliyorum. Sonuçta yine koşulu sağlayan kullanıcıların telefon numaralarını ve e-posta adreslerini döndürüyorum.
+
+Her yeni kampanya senaryosu için ayrı bir filtre tanımlamak yerine, ilişkisel cebirdeki seçim, izdüşüm, birleştirme ve yeniden adlandırma işlemlerini temel aldım. Bunlara sayma, metin eşleme ve sıralamayı ekledim. Aşağıdaki **14 terim**, sabit kullanıcı çıktısı üzerinde segmenti tanımlamak için kullandığım işlemler. Bu sayımda her karşılaştırma operatörünü ayrı ele aldım. JSON’da `on` birleştirme koşulunu, `query` alt sorguyu, `column`, `op` ve `value` ise karşılaştırmanın parçalarını gösteriyor.
+
+| Terim | Görevi |
+|---|---|
+| `where` | Bir satırın sonuca girmesi için sağlaması gereken koşulu belirtir. |
+| `join` | Örneğin bir kullanıcı olayını ilgili ürüne bağlar. Eşleşme kuralı `on` içinde yazılır. |
+| `=` | İki değerin eşitliğini sınar. |
+| `<` | Soldaki değerin sağdakinden küçük olup olmadığını sınar. |
+| `>` | Soldaki değerin sağdakinden büyük olup olmadığını sınar. |
+| `ilike` | Metni büyük/küçük harf ayrımı gözetmeden bir desenle eşleştirir. |
+| `and` | Alt koşulların tümünün sağlanmasını ister. |
+| `or` | Alt koşullardan en az birinin sağlanmasını ister. |
+| `not` | Bir koşulun mantıksal tersini alır. |
+| `count` | İlişkili alt sorguda koşulu sağlayan satırları sayar. |
+| `distinct` | Sonuçtaki yinelenen satırları tekilleştirir. Sayım içinde kullanıldığında seçilen sütunun birbirinden farklı ve NULL olmayan değerlerini sayar. |
+| `as` | Bir çıktı sütununa ad verir. |
+| `order` | Sonucu verilen sütunlara göre artan veya azalan sıraya dizer. |
+| `limit` | Sıralanmış sonuçtan en fazla kaç satır döneceğini belirler. |
+
+"İstanbul’da yaşayan ve en az üç farklı ürün satın almış kullanıcıların telefon numaralarını ve e-posta adreslerini listele." brief'inin SQL ve bizim sorgu dilimizde karşılığı:
+```
+SELECT u.phone, u.email
+FROM users AS u
+WHERE u.city = 'İstanbul'
+  AND (
+      SELECT COUNT(DISTINCT e.product_id)
+      FROM user_events AS e
+      WHERE e.user_id = u.id
+        AND e.event_type = 'purchase_completed'
+  ) > 2;
+
+{
+  "select": ["users.phone", "users.email"],
+  "from": "users",
+  "where": {
+    "and": [
+      {
+        "column": "users.city",
+        "op": "=",
+        "value": "İstanbul"
+      },
+      {
+        "query": {
+          "select": {
+            "count": { "distinct": "user_events.product_id" }
+          },
+          "from": "user_events",
+          "where": {
+            "and": [
+              {
+                "column": "user_events.user_id",
+                "op": "=",
+                "value": { "column": "users.id" }
+              },
+              {
+                "column": "user_events.event_type",
+                "op": "=",
+                "value": "purchase_completed"
+              }
+            ]
+          }
+        },
+        "op": ">",
+        "value": 2
+      }
+    ]
+  }
+}
+```
+
+#### Sorgu dilini nasıl test ettim?
+
+Aynı operatör bir sorguda birden fazla kez kullanılabildiği ve koşullar iç içe yazılabildiği için olası her sorguya karşılık elle bir test yazmam mümkün değildi. Bu yüzden küçük ve bilinen bir veri kümesi üzerinde, her çalıştırmada belirlediğim sayıda rastgele sorgu üreten bir test yazdırdım. Üretici tablo ve sütunları şemadan seçiyor, koşulları en fazla iki seviye derinliğe kadar dallandırıyor. Varsayılan olarak 200 sorgu üretiyor. Denemek istediğim sorgu sayısını `CASES` ile değiştirebiliyorum.
+
+Her sorgunun beklenen sonucunu PHP’deki referans yorumlayıcıyla (SegmentReference) test kayıtları üzerinden hesaplıyorum. Ardından aynı JSON’u derleyiciyle (RandomSegment) SQL’e çevirip PostgreSQL’de çalıştırıyorum. İki sonuçta da aynı telefon ve e-posta satırlarının aynı sayıda bulunmasını bekliyorum. Sorguda sıralama varsa satırların sırasını da karşılaştırıyorum. Bir fark çıktığında ilgili JSON’u inceleyip aynı `SEED` değeriyle hatayı yeniden üretebiliyorum. Bunların hepsi random-query.php test dosyasında bulunmakta.
+
+Oluşturulan sorgular `output/random-queries.jsonl` dosyasına kaydediliyor.
