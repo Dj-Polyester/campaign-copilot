@@ -40,18 +40,22 @@ $outputDir = __DIR__ . '/output';
 if (!is_dir($outputDir) && !mkdir($outputDir) && !is_dir($outputDir)) {
     throw new RuntimeException("Could not create output directory: $outputDir");
 }
-$outputPath = $outputDir . '/random-queries.jsonl';
-// Hold the directory lock while replacing and writing the JSONL file so concurrent runs cannot interleave.
+$outputPath = $outputDir . '/random-queries.json';
+// Hold the directory lock while replacing and writing the JSON file so concurrent runs cannot interleave.
 $lock = fopen($outputDir, 'r');
 if ($lock === false || !flock($lock, LOCK_EX)) {
     throw new RuntimeException("Could not lock output directory: $outputDir");
 }
 if ((file_exists($outputPath) || is_link($outputPath)) && !unlink($outputPath)) {
-    throw new RuntimeException("Could not delete previous JSONL file: $outputPath");
+    throw new RuntimeException("Could not delete previous JSON file: $outputPath");
 }
 $output = fopen($outputPath, 'xb');
 if ($output === false) {
-    throw new RuntimeException("Could not create JSONL file: $outputPath");
+    throw new RuntimeException("Could not create JSON file: $outputPath");
+}
+
+if (fwrite($output, "{\n}\n") !== 4) {
+    throw new RuntimeException("Could not initialize JSON object: $outputPath");
 }
 
 $db = new PDO(getenv('PG_DSN'), getenv('PGUSER'), getenv('PGPASSWORD'), [
@@ -70,15 +74,23 @@ echo "Random queries: CASES=$total SEED=$seed\n";
 for ($i = 1; $i <= $total; $i++) {
     // Write each case before execution so a failing query can be inspected and replayed.
     $query = $fixture->generate();
-    $json = json_encode($query, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
-    $line = $json . "\n";
-    if (fwrite($output, $line) !== strlen($line)) {
-        throw new RuntimeException("Could not write case $i to the JSONL file.");
-    }
+    $json = json_encode($query, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    $sql = null;
+    $parameters = null;
     try {
-        // Compare the fixture evaluator’s rows with the result of executing the compiled SQL.
+        try {
+            [$sql, $parameters] = $compiler->compileSelect($json);
+        } finally {
+            // Insert before the closing brace so the file remains readable if this case fails.
+            $record = json_encode(['JSON Query' => $query, 'SQL' => $sql, 'params' => $parameters],
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+            $separator = $i === 1 ? "\n" : ",\n";
+            $entry = $separator . '    "' . $i . '": ' . str_replace("\n", "\n    ", $record) . "\n}\n";
+            if (fseek($output, -3, SEEK_END) !== 0 || fwrite($output, $entry) !== strlen($entry)) {
+                throw new RuntimeException("Could not write case $i to the JSON file.");
+            }
+        }
         $expected = $reference->evaluate($query);
-        [$sql, $parameters] = $compiler->compileSelect($json);
         $stmt = $db->prepare($sql);
         $stmt->execute($parameters);
         $actual = $stmt->fetchAll(PDO::FETCH_ASSOC);

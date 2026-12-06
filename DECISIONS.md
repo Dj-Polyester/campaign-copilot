@@ -57,7 +57,7 @@ Docker Compose ve make test case gereksinimleridir.
 
 Case gereği, doğal dille verilen kampanya tanımından üretilen sorgunun JSON biçiminde olması gerekiyor. Amacım, az sayıda terimi bir araya getirerek karmaşık kampanya koşullarını ifade edebilen, okunması ve hata ayıklaması kolay bir sorgu dili tasarlamaktı. JSON’un yapısını tasarlarken SQL sözdizimine olabildiğince sadık kaldım. Örneğin bir alt sorgunun `select`, `from` ve `where` bölümleri JSON’da da açıkça görülüyor. Böylece beklenmedik bir sonuç aldığımda Claude’un ürettiği JSON ile PostgreSQL’de çalıştırılan SQL’i yan yana okuyup hatanın hangi koşuldan kaynaklandığını izleyebiliyorum.
 
-Bu sorgu dilini kampanyanın hedeflediği kullanıcıları bulmak için tasarladım. Bu yüzden her dış sorgunun temeli `SELECT users.phone, users.email FROM users`. Kampanyaya göre değişen kısım, hangi kullanıcıların bu sonuca gireceği. Örneğin satın alma koşulunu değerlendirirken olay ve ürün tablolarına başvurabiliyorum. Sonuçta yine koşulu sağlayan kullanıcıların telefon numaralarını ve e-posta adreslerini döndürüyorum.
+Bu sorgu dilini kampanyanın hedeflediği kullanıcıları bulmak için tasarladım. Bu yüzden her dış sorgunun temeli `SELECT users.phone, users.email, users.sms_consent, users.email_consent, users.id FROM users`. Kampanyaya göre değişen kısım, hangi kullanıcıların bu sonuca gireceği. Örneğin satın alma koşulunu değerlendirirken olay ve ürün tablolarına başvurabiliyorum. Sonuçta yine koşulu sağlayan kullanıcıların kimliklerini, telefon numaralarını, e-posta adreslerini ve her kanal için izin durumunu döndürüyorum.
 
 Her yeni kampanya senaryosu için ayrı bir filtre tanımlamak yerine, ilişkisel cebirdeki seçim, izdüşüm, birleştirme ve yeniden adlandırma işlemlerini temel aldım. Bunlara sayma, metin eşleme ve sıralamayı ekledim. Aşağıdaki **14 terim**, sabit kullanıcı çıktısı üzerinde segmenti tanımlamak için kullandığım işlemler. Bu sayımda her karşılaştırma operatörünü ayrı ele aldım. JSON’da `on` birleştirme koşulunu, `query` alt sorguyu, `column`, `op` ve `value` ise karşılaştırmanın parçalarını gösteriyor.
 
@@ -78,7 +78,7 @@ Her yeni kampanya senaryosu için ayrı bir filtre tanımlamak yerine, ilişkise
 | `order` | Sonucu verilen sütunlara göre artan veya azalan sıraya dizer. |
 | `limit` | Sıralanmış sonuçtan en fazla kaç satır döneceğini belirler. |
 
-"İstanbul’da yaşayan ve en az üç farklı ürün satın almış kullanıcıların telefon numaralarını ve e-posta adreslerini listele." brief'inin SQL ve bizim sorgu dilimizde karşılığı:
+"İstanbul’da yaşayan ve en az üç farklı ürün satın almış kullanıcıların kimliklerini, telefon numaralarını ve e-posta adreslerini listele." brief'inin SQL ve bizim sorgu dilimizde karşılığı:
 ```
 SELECT u.phone, u.email
 FROM users AS u
@@ -91,7 +91,7 @@ WHERE u.city = 'İstanbul'
   ) > 2;
 
 {
-  "select": ["users.phone", "users.email"],
+  "select": ["users.phone", "users.email", "users.sms_consent", "users.email_consent", "users.id"],
   "from": "users",
   "where": {
     "and": [
@@ -133,6 +133,6 @@ WHERE u.city = 'İstanbul'
 
 Aynı operatör bir sorguda birden fazla kez kullanılabildiği ve koşullar iç içe yazılabildiği için olası her sorguya karşılık elle bir test yazmam mümkün değildi. Bu yüzden küçük ve bilinen bir veri kümesi üzerinde, her çalıştırmada belirlediğim sayıda rastgele sorgu üreten bir test yazdırdım. Üretici tablo ve sütunları şemadan seçiyor, koşulları en fazla iki seviye derinliğe kadar dallandırıyor. Varsayılan olarak 200 sorgu üretiyor. Denemek istediğim sorgu sayısını `CASES` ile değiştirebiliyorum.
 
-Her sorgunun beklenen sonucunu PHP’deki referans yorumlayıcıyla (SegmentReference) test kayıtları üzerinden hesaplıyorum. Ardından aynı JSON’u derleyiciyle (RandomSegment) SQL’e çevirip PostgreSQL’de çalıştırıyorum. İki sonuçta da aynı telefon ve e-posta satırlarının aynı sayıda bulunmasını bekliyorum. Sorguda sıralama varsa satırların sırasını da karşılaştırıyorum. Bir fark çıktığında ilgili JSON’u inceleyip aynı `SEED` değeriyle hatayı yeniden üretebiliyorum. Bunların hepsi random-query.php test dosyasında bulunmakta.
+Her sorgunun beklenen sonucunu PHP’deki referans yorumlayıcıyla (SegmentReference) test kayıtları üzerinden hesaplıyorum. Ardından aynı JSON’u derleyiciyle (SelectQuery) SQL’e çevirip PostgreSQL’de çalıştırıyorum. İki sonuçta da aynı iletişim bilgileri ve kanal izinlerini içeren satırların aynı sayıda bulunmasını bekliyorum. Sorguda sıralama varsa satırların sırasını da karşılaştırıyorum. Bir fark çıktığında ilgili JSON’u inceleyip aynı `SEED` değeriyle hatayı yeniden üretebiliyorum. Bunların hepsi random-query.php test dosyasında bulunmakta.
 
-Oluşturulan sorgular `output/random-queries.jsonl` dosyasına kaydediliyor.
+Oluşturulan sorgular `backend/tests/output/random-queries.json` dosyasına vaka numarası ("1", "2", …) anahtar olacak şekilde girintili bir JSON nesnesi olarak kaydediliyor. Her vakada `JSON Query` ile birlikte derlenen SQL metnini (`SQL`) ve yer tutuculara sırayla bağlanan değerleri (`params`) de kaydediyorum. Böylece SQL’in JSON sorgusunu doğru yansıtıp yansıtmadığını ve her `?` yerine hangi değerin bağlandığını elle kontrol edebiliyorum.

@@ -145,7 +145,7 @@ final class RandomSegment
     public function generate(): array
     {
         $columns = [];
-        foreach (['phone', 'email'] as $field) {
+        foreach (['phone', 'email', 'sms_consent', 'email_consent', 'id'] as $field) {
             $name = "users.$field";
             $columns[] = branch(0) ? ['column' => $name, 'as' => $field . '_' . mt_rand(1, 9999)] : $name;
         }

@@ -117,7 +117,8 @@ final class SegmentReference
             $output = [];
             foreach ($query['select'] as $item) {
                 $name = is_array($item) ? $item['column'] : $item;
-                $output[is_array($item) ? $item['as'] : $name] = $row[$name];
+                $label = is_array($item) ? $item['as'] : explode('.', $name, 2)[1];
+                $output[$label] = $row[$name];
             }
             $result[] = $output;
         }
