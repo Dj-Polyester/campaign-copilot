@@ -93,6 +93,16 @@ for ($i = 1; $i <= $total; $i++) {
         $expected = $reference->evaluate($query);
         $stmt = $db->prepare($sql);
         $stmt->execute($parameters);
+        // Result metadata is available even when the segment matches no users.
+        $expectedLabels = ['id', 'first_name', 'last_name', 'phone', 'email', 'sms_consent', 'email_consent'];
+        $actualLabels = [];
+        for ($index = 0; $index < $stmt->columnCount(); $index++) {
+            $actualLabels[] = $stmt->getColumnMeta($index)['name'];
+        }
+        if ($actualLabels !== $expectedLabels) {
+            throw new RuntimeException('Expected columns: ' . json_encode($expectedLabels)
+                . "\nActual columns: " . json_encode($actualLabels));
+        }
         $actual = $stmt->fetchAll(PDO::FETCH_ASSOC);
         // Without ORDER BY, compare row contents and multiplicities regardless of their order.
         if (!isset($query['order'])) {

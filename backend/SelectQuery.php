@@ -5,7 +5,7 @@ declare(strict_types=1);
 final class SelectQuery
 {
     private const ROOT = 'users';
-    private const OUTPUT = ['users.phone', 'users.email'];
+    private const OUTPUT = ['users.id', 'users.first_name', 'users.last_name', 'users.phone', 'users.email', 'users.sms_consent', 'users.email_consent'];
     private const REQUIRED = ['from', 'select'];
     private const OPTIONAL = ['join', 'where', 'order', 'limit'];
     private const COMPARISONS = ['=', '<', '>'];
@@ -199,7 +199,6 @@ final class SelectQuery
             && (in_array($pair, $links, true) || in_array(array_reverse($pair), $links, true));
     }
 
-    // Aliases change output labels while the underlying contact columns and their order stay fixed.
     private function projection(mixed $columns, callable $column): array
     {
         $distinct = false;
@@ -211,30 +210,10 @@ final class SelectQuery
             $distinct = $columns->distinct;
             $columns = $columns->columns;
         }
-        if (!is_array($columns) || count($columns) !== count(self::OUTPUT)) {
-            throw new InvalidArgumentException('Segment output must include both contact columns.');
+        if ($columns !== self::OUTPUT) {
+            throw new InvalidArgumentException('Expected the seven segment columns in order, without aliases.');
         }
-        $projection = [];
-        foreach ($columns as $index => $name) {
-            $alias = $name;
-            if ($name instanceof stdClass) {
-                self::fields($name, ['column', 'as']);
-                $alias = $name->as;
-                if (!is_string($alias) || !preg_match('/^[a-z_][a-z0-9_]{0,62}$/D', $alias)) {
-                    throw new InvalidArgumentException('Invalid output name.');
-                }
-                $name = $name->column;
-            }
-            if ($name !== self::OUTPUT[$index]) {
-                throw new InvalidArgumentException('Segment output must contain users.phone followed by users.email.');
-            }
-            if (is_string($alias) && isset($projection[$alias])) {
-                throw new InvalidArgumentException('Duplicate output name.');
-            }
-            $expression = $column($name);
-            $projection[$alias] = $expression . ' AS ' . self::id($alias);
-        }
-        return [implode(', ', $projection), $distinct];
+        return [implode(', ', array_map($column, $columns)), $distinct];
     }
 
     public function compileSelect(string $json): array

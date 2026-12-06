@@ -10,6 +10,9 @@ INSERT INTO users (id, first_name, last_name, city, phone, email) VALUES
     (109, 'Ali', 'Dal', 'İzmir', '+12025550109', 'user109@example.test'),
     (110, 'Nil', 'Soy', 'İstanbul', '+12025550110', 'user110@example.test');
 
+-- Cover all four permission combinations in the random-query fixture.
+UPDATE users SET sms_consent = id % 2 = 1, email_consent = id % 4 IN (1, 2);
+
 INSERT INTO products (id, product_name, product_type)
 VALUES
     (201, 'Kalem', 'stationery'),

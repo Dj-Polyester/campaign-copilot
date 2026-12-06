@@ -115,9 +115,8 @@ final class SegmentReference
         // Apply the limit to the ordered rows before mapping contact columns to their output labels.
         foreach (array_slice($rows, 0, $query['limit'] ?? null) as $row) {
             $output = [];
-            foreach ($query['select'] as $item) {
-                $name = is_array($item) ? $item['column'] : $item;
-                $label = is_array($item) ? $item['as'] : explode('.', $name, 2)[1];
+            foreach ($query['select'] as $name) {
+                $label = explode('.', $name, 2)[1];
                 $output[$label] = $row[$name];
             }
             $result[] = $output;
