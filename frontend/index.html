@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="tr">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#182822">
+    <title>Kampanya Stüdyosu · Insider One</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+
+<body>
+    <div id="app" v-cloak>
+        <header>
+            <div class="shell bar"><a class="brand" href="#studio" @click="view='studio'"><i
+                        aria-hidden="true"></i>insider<span>one</span></a>
+                <nav aria-label="Ana menü"><button :disabled="busy || approving" :class="{active:view==='studio'}"
+                        @click="view='studio'">Kampanya stüdyosu</button><button :disabled="busy || approving"
+                        :class="{active:view==='dashboard'}" @click="openDashboard()">Gönderimler</button>
+                    <button :disabled="busy || approving" :class="{active:view==='tables'}"
+                        @click="view='tables'; error=''">Tablolar</button></nav><span
+                    class="environment"><b></b> Mock gönderim</span>
+            </div>
+        </header>
+        <main class="shell">
+            <section v-if="view==='studio'">
+                <div class="heading">
+                    <div>
+                        <h1>Kampanya stüdyosu</h1>
+                        <p>Kitleni tarif et, mesajları düzenle ve gönderimi onayla.</p>
+                    </div>
+                </div>
+                <div class="layout">
+                    <div class="stack">
+                        <section class="card">
+                            <div class="cardhead">
+                                <h2>Kampanya brief’i</h2>
+                            </div>
+                            <label for="brief">Kimlere, nasıl bir mesaj göndermek istiyorsun?</label>
+                            <textarea id="brief" v-model="brief" :disabled="busy || approving" rows="4"></textarea>
+                            <div class="samples"><span>Örnekler</span><button v-for="sample in samples"
+                                    :key="sample.label" @click="brief=sample.text"
+                                    :disabled="busy || approving">{{sample.label}}</button></div>
+                            <button class="primary" :disabled="busy || approving || !brief.trim()"
+                                @click="generate">{{busy?'Taslak hazırlanıyor…':'Taslak oluştur'}} <span
+                                    aria-hidden="true">↗</span></button>
+                        </section>
+                        <section class="card" v-if="audience">
+                            <div class="cardhead">
+                                <h2>Mesajları düzenle</h2><span class="tag">{{busy?'Üretiliyor':'Taslak'}}</span>
+                            </div>
+                            <label for="sms">SMS <small>{{length(sms)}} / 160</small></label><textarea id="sms" rows="3"
+                                v-model="sms" :disabled="busy||approving"></textarea>
+                            <label for="subject">E-posta konusu <small>{{length(subject)}} / 80</small></label><input
+                                id="subject" v-model="subject" :disabled="busy||approving">
+                            <label for="email">E-posta gövdesi</label><textarea id="email" rows="4" v-model="email"
+                                :disabled="busy||approving"></textarea>
+                            <details>
+                                <summary>Kişiselleştirilmiş önizleme</summary>
+                                <p>Örnek alıcı · Deniz Kaya</p><strong>SMS</strong>
+                                <p class="copy">{{personalize(sms)}}</p><strong>{{personalize(subject)}}</strong>
+                                <p class="copy">{{personalize(email)}}</p>
+                            </details>
+                            <p class="muted" v-if="draft && brief !== generatedBrief">Brief değişti. Onaylamak için yeni
+                                taslak oluştur.</p>
+                            <p class="muted" v-else-if="draft && !audience.reachable">Bu kitlede gönderim izni ve adresi
+                                olan kullanıcı bulunmuyor.</p>
+                            <div class="approve"><small>Onayla birlikte izinli alıcılar için mock gönderim
+                                    başlar.</small><button class="primary" :disabled="!canApprove"
+                                    @click="approve">{{approving?'Onaylanıyor…':'Onayla ve gönder'}}</button></div>
+                        </section>
+                    </div>
+                    <aside class="card audience">
+                        <div class="cardhead">
+                            <h2>Kitle önizlemesi</h2>
+                        </div><span class="label">Ulaşılabilir kişi</span>
+                        <div class="big">{{audience?number(audience.reachable):'—'}}</div>
+                        <p class="muted" v-if="audience">{{ number(audience.matched) }} eşleşmeden en az bir kanal izni olanlar.</p>
+                        <p class="muted" v-else>Taslak oluştuğunda izinli alıcı sayıları burada görünür.</p>
+                        <div class="channel" v-for="ch in channels" :key="ch.id">
+                            <div><span>{{ch.label}}</span><b>{{audience?number(audience[ch.id]):'—'}}</b></div>
+                            <div class="track"><i :style="{width:percent(audience?.[ch.id],audience?.matched)+'%'}"></i>
+                            </div>
+                        </div>
+                        <details v-if="segment">
+                            <summary>Segment kuralını görüntüle</summary>
+                            <pre>{{JSON.stringify(segment,null,2)}}</pre>
+                        </details>
+                    </aside>
+                </div>
+            </section>
+            <section v-else-if="view==='dashboard'">
+                <div class="heading">
+                    <div>
+                        <h1>Gönderimler</h1>
+                        <p>Onaylanan kampanyaların kanal bazında teslimat durumu.</p>
+                    </div><button class="secondary" @click="newDraft">Yeni kampanya</button>
+                </div>
+                <div class="layout">
+                    <section class="card">
+                        <div class="cardhead">
+                            <h2>Kampanya takibi</h2><span v-if="current"
+                                class="tag">{{done?'Tamamlandı':'Canlı'}}</span>
+                        </div>
+                        <label for="campaign">Kampanya</label><select id="campaign" v-model="current"
+                            @change="watchCampaign">
+                            <option disabled value="">Kampanya seç</option>
+                            <option v-for="c in campaigns" :key="c.id" :value="Number(c.id)">#{{c.id}} · {{c.brief}}
+                            </option>
+                        </select>
+                        <template v-if="current">
+                            <p class="copy">{{trackingBrief}}</p>
+                            <div class="metrics">
+                                <div><span>Toplam</span><b>{{number(total)}}</b></div>
+                                <div><span>Teslim</span><b>{{number(sum('sent'))}}</b></div>
+                                <div><span>Bekleyen</span><b>{{number(sum('pending'))}}</b></div>
+                            </div>
+                            <div class="tablewrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Kanal</th>
+                                            <th>Bekleyen</th>
+                                            <th>Teslim</th>
+                                            <th>Atlanan</th>
+                                            <th>Hatalı</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="ch in channels" :key="ch.id">
+                                            <th>{{ch.label}}</th>
+                                            <td v-for="s in ['pending','sent','skipped','failed']" :key="s">
+                                                {{number(sum(s,ch.id))}}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+                        <p v-else class="muted">İlk kampanyanı onayladığında gönderim sonuçları burada görünür.</p>
+                    </section>
+                    <aside class="card audience">
+                        <h2>Teslimat oranı</h2>
+                        <div class="big">{{current?percent(sum('sent'),total)+'%':'—'}}</div>
+                        <div class="track"><i :style="{width:percent(sum('sent'),total)+'%'}"></i></div>
+                        <p class="muted">Gönderim işleri içinde mock sağlayıcıya teslim edilenlerin payı.</p>
+                    </aside>
+                </div>
+                <record-table :key="current" title="Mesaj gönderilen kullanıcılar"
+                    :columns="jobColumns" :path="current ? '/api/campaigns/'+current+'/jobs' : null" :revision="rows"></record-table>
+            </section>
+            <section v-else class="records">
+                <div class="heading"><h1>Tablolar</h1></div>
+                <div class="stack">
+                    <record-table v-for="table in tables" :key="table.path" v-bind="table"></record-table>
+                </div>
+            </section>
+            <p v-if="error" class="error" role="alert">{{error}}</p>
+            <p :class="view==='studio' && current && !draft && !busy ? 'muted' : 'sr'" role="status">{{status}}</p>
+        </main>
+    </div>
+    <template id="record-table">
+        <section class="card records-card">
+            <div class="cardhead"><h2>{{title}}</h2></div>
+            <div class="tablewrap" tabindex="0" role="region" :aria-label="title">
+                <table :aria-label="title">
+                    <thead><tr><th v-for="(label, field) in columns" :key="field" scope="col">{{label}}</th></tr></thead>
+                    <tbody><tr v-for="row in rows" :key="row.id">
+                        <td v-for="(_, field) in columns" :key="field">{{row[field] === null ? 'null' : row[field]}}</td>
+                    </tr></tbody>
+                </table>
+            </div>
+            <p v-if="error" role="alert" class="error">{{error}} <button class="secondary" @click="load(page)">Tekrar dene</button></p>
+            <p v-else-if="!rows.length" class="muted">{{loading ? 'Yükleniyor…' : 'Kayıt yok.'}}</p>
+            <div v-if="page > 1 || hasMore" class="pager">
+                <button class="secondary" :disabled="loading || page === 1" @click="load(page-1)">Önceki</button>
+                <span>Sayfa {{page}}</span>
+                <button class="secondary" :disabled="loading || !hasMore" @click="load(page+1)">Sonraki</button>
+            </div>
+        </section>
+    </template>
+    <script type="module" src="/app.js"></script>
+</body>
+
+</html>
