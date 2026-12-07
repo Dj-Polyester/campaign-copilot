@@ -50,5 +50,4 @@ INSERT INTO campaigns (brief) VALUES
 
 -- Keep sampled timestamps reproducible when rebuilding this fixture with the same seed.
 UPDATE users SET created_at = TIMESTAMPTZ '2025-01-01 00:00Z' + id * INTERVAL '1 minute';
-UPDATE campaigns SET created_at = TIMESTAMPTZ '2025-01-02 00:00Z' + id * INTERVAL '1 day',
-    updated_at = TIMESTAMPTZ '2025-02-02 00:00Z' + id * INTERVAL '1 day';
+UPDATE campaigns SET created_at = TIMESTAMPTZ '2025-01-02 00:00Z' + id * INTERVAL '1 day';

@@ -70,10 +70,9 @@ WITH samples AS (
            (ARRAY[3,7,14,21,30,40,45,60,75,90])[((i - 1) / 10) + 1] AS days
     FROM generate_series(1, 100) AS g(i)
 )
-INSERT INTO campaigns (brief, segment_rule, created_at, updated_at)
+INSERT INTO campaigns (brief, segment_rule, created_at)
 SELECT format('Son %s günde sepete ürün ekleyip alışveriş yapmayan %s şehrindeki kullanıcılara %%30 indirim hatırlatması gönder. Samimi ama kısa olsun.', days, city),
        jsonb_build_object('city', city, 'cart_added_last_days', days, 'no_purchase_last_days', days),
-       CURRENT_TIMESTAMP - (i % 30) * INTERVAL '1 day',
        CURRENT_TIMESTAMP - (i % 30) * INTERVAL '1 day'
 FROM samples ORDER BY i;
 
