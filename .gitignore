@@ -1,1 +1,5 @@
-/backend/tests/output/
+/backend/tests/output/*
+!/backend/tests/output/claude-results.json
+/backend/vendor/
+
+.env

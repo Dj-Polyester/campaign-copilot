@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/SelectQuery.php';
 
+/** Print a JSON result followed by a newline for command-line consumers. */
 function outputJson(mixed $value): void
 {
     echo json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), PHP_EOL;

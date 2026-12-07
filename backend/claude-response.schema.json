@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Claude campaign response",
+  "type": "object",
+  "properties": {
+    "segment": { "$ref": "segment-query.schema.json" },
+    "subject": { "type": "string", "description": "Email subject template." },
+    "message": { "type": "string", "minLength": 1, "description": "Message template for SMS and email." }
+  },
+  "required": ["segment", "subject", "message"],
+  "additionalProperties": false
+}

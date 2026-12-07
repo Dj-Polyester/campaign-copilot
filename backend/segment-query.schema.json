@@ -1,0 +1,519 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "User segment SELECT query",
+  "description": "The segment contains the outer SELECT directly. Use query for nested SELECT statements.",
+  "$ref": "#/$defs/outer",
+  "$defs": {
+    "name": {"type": "string", "minLength": 1},
+    "table": {"enum": ["users", "products", "user_events"]},
+    "columnName": {
+      "description": "Physical column name, unqualified or qualified by its owning table.",
+      "enum": [
+        "id", "first_name", "last_name", "email", "phone", "city", "sms_consent", "email_consent", "created_at",
+        "product_name", "product_type", "transaction_id", "user_id", "product_id", "event_type", "occurred_at",
+        "users.id", "users.first_name", "users.last_name", "users.email", "users.phone", "users.city",
+        "users.sms_consent", "users.email_consent", "users.created_at", "products.id", "products.product_name",
+        "products.product_type", "user_events.id", "user_events.transaction_id", "user_events.user_id",
+        "user_events.product_id", "user_events.event_type", "user_events.occurred_at"
+      ]
+    },
+    "booleanColumn": {"enum": ["sms_consent", "email_consent", "users.sms_consent", "users.email_consent"]},
+    "textColumn": {
+      "enum": [
+        "first_name", "last_name", "email", "phone", "city", "product_name", "product_type", "event_type",
+        "users.first_name", "users.last_name", "users.email", "users.phone", "users.city",
+        "products.product_name", "products.product_type", "user_events.event_type"
+      ]
+    },
+    "integerColumn": {
+      "enum": [
+        "id", "user_id", "product_id", "users.id", "products.id", "user_events.id", "user_events.user_id",
+        "user_events.product_id"
+      ]
+    },
+    "uuidColumn": {"enum": ["transaction_id", "user_events.transaction_id"]},
+    "timestampColumn": {"enum": ["created_at", "occurred_at", "users.created_at", "user_events.occurred_at"]},
+    "rowLimit": {"type": ["integer", "null"], "minimum": 0, "maximum": 9223372036854775807},
+    "scalar": {"type": ["string", "number", "boolean", "null"]},
+    "literal": {
+      "type": "object",
+      "properties": {"value": {"$ref": "#/$defs/scalar"}},
+      "required": ["value"],
+      "additionalProperties": false
+    },
+    "columnRef": {
+      "type": "object",
+      "properties": {"column": {"$ref": "#/$defs/columnName"}},
+      "required": ["column"],
+      "additionalProperties": false
+    },
+    "aliasRef": {
+      "type": "object",
+      "properties": {"as": {"$ref": "#/$defs/name"}},
+      "required": ["as"],
+      "additionalProperties": false,
+      "description": "Reference a declared alias, for example {\"as\":\"e.user_id\"} or {\"as\":\"n\"}."
+    },
+    "booleanAtom": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {"column": {"$ref": "#/$defs/booleanColumn"}},
+          "required": ["column"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"value": {"type": ["boolean", "null"]}},
+          "required": ["value"],
+          "additionalProperties": false
+        },
+        {"$ref": "#/$defs/aliasRef"},
+        {"$ref": "#/$defs/booleanSubquery"}
+      ]
+    },
+    "textOperand": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {"column": {"$ref": "#/$defs/textColumn"}},
+          "required": ["column"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"value": {"type": ["string", "null"]}},
+          "required": ["value"],
+          "additionalProperties": false
+        },
+        {"$ref": "#/$defs/aliasRef"},
+        {"$ref": "#/$defs/textSubquery"}
+      ]
+    },
+    "comparison": {
+      "type": "object",
+      "properties": {"column": true, "op": {"enum": ["=", "<", ">", "ilike"]}, "value": true},
+      "required": ["column", "op", "value"],
+      "additionalProperties": false,
+      "if": {"properties": {"op": {"const": "ilike"}}},
+      "then": {
+        "properties": {
+          "column": {"anyOf": [{"$ref": "#/$defs/textColumn"}, {"$ref": "#/$defs/textOperand"}]},
+          "value": {"anyOf": [{"type": ["string", "null"]}, {"$ref": "#/$defs/textOperand"}]}
+        }
+      },
+      "anyOf": [
+        {
+          "properties": {
+            "column": {
+              "type": "object",
+              "required": ["value"],
+              "properties": {"value": {"type": "null"}},
+              "additionalProperties": false
+            }
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "anyOf": [
+                {"type": ["string", "null"]},
+                {
+                  "type": "object",
+                  "required": ["value"],
+                  "properties": {"value": {"type": ["string", "null"]}},
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "column": {"$ref": "#/$defs/booleanResult"},
+            "value": {"anyOf": [{"type": "boolean"}, {"$ref": "#/$defs/booleanResult"}]}
+          }
+        },
+        {
+          "properties": {
+            "column": {"$ref": "#/$defs/numericResult"},
+            "value": {"anyOf": [{"type": "number"}, {"$ref": "#/$defs/numericResult"}]}
+          }
+        },
+        {"properties": {"column": {"$ref": "#/$defs/textResult"}, "value": {"$ref": "#/$defs/textResult"}}},
+        {"properties": {"column": {"$ref": "#/$defs/uuidResult"}, "value": {"$ref": "#/$defs/uuidResult"}}},
+        {"properties": {"column": {"$ref": "#/$defs/timestampResult"}, "value": {"$ref": "#/$defs/timestampResult"}}}
+      ]
+    },
+    "pair": {"type": "array", "items": {"$ref": "#/$defs/condition"}, "minItems": 2, "maxItems": 2},
+    "filterPair": {"type": "array", "items": {"$ref": "#/$defs/filter"}, "minItems": 2, "maxItems": 2},
+    "filterOperand": {
+      "anyOf": [
+        {"$ref": "#/$defs/scalar"},
+        {"$ref": "#/$defs/columnRef"},
+        {"$ref": "#/$defs/literal"},
+        {"$ref": "#/$defs/aliasRef"},
+        {"$ref": "#/$defs/subquery"},
+        {"$ref": "#/$defs/filter"}
+      ]
+    },
+    "filter": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/comparison",
+          "properties": {"column": {"$ref": "#/$defs/countExpression"}, "value": {"$ref": "#/$defs/filterOperand"}}
+        },
+        {
+          "type": "object",
+          "properties": {
+            "and": {"$ref": "#/$defs/filterPair"},
+            "or": {"$ref": "#/$defs/filterPair"},
+            "not": {"$ref": "#/$defs/filter"}
+          },
+          "minProperties": 1,
+          "maxProperties": 1,
+          "additionalProperties": false
+        },
+        {"$ref": "#/$defs/booleanAtom"}
+      ]
+    },
+    "countExpression": {
+      "anyOf": [
+        {"$ref": "#/$defs/columnName"},
+        {"$ref": "#/$defs/columnRef"},
+        {"$ref": "#/$defs/literal"},
+        {"$ref": "#/$defs/aliasRef"},
+        {"$ref": "#/$defs/subquery"},
+        {"$ref": "#/$defs/filter"}
+      ]
+    },
+    "aggregate": {
+      "description": "Use {\"count\":\"*\"} for COUNT(*) or {\"count\":{\"distinct\":\"products.id\"}} for COUNT(DISTINCT products.id).",
+      "type": "object",
+      "properties": {
+        "count": {
+          "anyOf": [
+            {"const": "*"},
+            {"$ref": "#/$defs/countExpression"},
+            {
+              "type": "object",
+              "properties": {"distinct": {"$ref": "#/$defs/countExpression"}},
+              "required": ["distinct"],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": ["count"],
+      "additionalProperties": false
+    },
+    "condition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/comparison",
+          "properties": {"column": {"$ref": "#/$defs/expression"}, "value": {"$ref": "#/$defs/operand"}}
+        },
+        {
+          "type": "object",
+          "properties": {"and": {"$ref": "#/$defs/pair"}, "or": {"$ref": "#/$defs/pair"}, "not": {"$ref": "#/$defs/condition"}},
+          "minProperties": 1,
+          "maxProperties": 1,
+          "additionalProperties": false
+        },
+        {"$ref": "#/$defs/booleanAtom"}
+      ]
+    },
+    "computed": {"anyOf": [{"$ref": "#/$defs/subquery"}, {"$ref": "#/$defs/aggregate"}, {"$ref": "#/$defs/condition"}]},
+    "expression": {
+      "description": "A bare string is a physical column reference. Wrap a literal in a value object.",
+      "anyOf": [
+        {"$ref": "#/$defs/columnName"},
+        {"$ref": "#/$defs/columnRef"},
+        {"$ref": "#/$defs/literal"},
+        {"$ref": "#/$defs/computed"},
+        {"$ref": "#/$defs/aliasRef"}
+      ]
+    },
+    "operand": {
+      "description": "On the right of a comparison a bare scalar is a literal. Use a column object for a reference, including in JOIN ON.",
+      "anyOf": [
+        {"$ref": "#/$defs/scalar"},
+        {"$ref": "#/$defs/columnRef"},
+        {"$ref": "#/$defs/literal"},
+        {"$ref": "#/$defs/computed"},
+        {"$ref": "#/$defs/aliasRef"}
+      ]
+    },
+    "source": {
+      "anyOf": [
+        {"$ref": "#/$defs/table"},
+        {
+          "type": "object",
+          "properties": {"table": {"$ref": "#/$defs/table"}, "as": {"$ref": "#/$defs/name"}},
+          "required": ["table", "as"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"query": {"$ref": "#/$defs/selectQuery"}, "as": {"$ref": "#/$defs/name"}},
+          "required": ["query"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "subquery": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "allOf": [
+            {"$ref": "#/$defs/selectQuery"},
+            {
+              "properties": {"select": {"maxItems": 1}},
+              "if": {"properties": {"select": {"contains": {"const": "*"}}}},
+              "then": {"properties": {"from": {"type": "object", "required": ["query"]}, "join": false}}
+            }
+          ]
+        }
+      },
+      "required": ["query"],
+      "additionalProperties": false
+    },
+    "booleanResult": {
+      "anyOf": [
+        {"const": "*"},
+        {"$ref": "#/$defs/booleanColumn"},
+        {"$ref": "#/$defs/aliasRef"},
+        {
+          "type": "object",
+          "required": ["column"],
+          "properties": {"column": {"$ref": "#/$defs/booleanResult"}},
+          "not": {"required": ["op"]}
+        },
+        {
+          "type": "object",
+          "required": ["value"],
+          "properties": {"value": {"type": "boolean"}},
+          "not": {"required": ["op"]}
+        },
+        {
+          "type": "object",
+          "required": ["query"],
+          "properties": {"query": {"properties": {"select": {"items": {"$ref": "#/$defs/booleanResult"}}}}}
+        },
+        {"type": "object", "required": ["op"]},
+        {"type": "object", "required": ["and"]},
+        {"type": "object", "required": ["or"]},
+        {"type": "object", "required": ["not"]}
+      ]
+    },
+    "booleanSubquery": {
+      "$ref": "#/$defs/subquery",
+      "properties": {"query": {"properties": {"select": {"items": {"$ref": "#/$defs/booleanResult"}}}}}
+    },
+    "textResult": {
+      "anyOf": [
+        {"const": "*"},
+        {"$ref": "#/$defs/textColumn"},
+        {"$ref": "#/$defs/aliasRef"},
+        {
+          "type": "object",
+          "required": ["column"],
+          "properties": {"column": {"$ref": "#/$defs/textResult"}},
+          "not": {"required": ["op"]}
+        },
+        {
+          "type": "object",
+          "required": ["value"],
+          "properties": {"value": {"type": ["string", "null"]}},
+          "not": {"required": ["op"]}
+        },
+        {
+          "type": "object",
+          "required": ["query"],
+          "properties": {"query": {"properties": {"select": {"items": {"$ref": "#/$defs/textResult"}}}}}
+        }
+      ]
+    },
+    "textSubquery": {
+      "$ref": "#/$defs/subquery",
+      "properties": {"query": {"properties": {"select": {"items": {"$ref": "#/$defs/textResult"}}}}}
+    },
+    "numericResult": {
+      "anyOf": [
+        {"const": "*"},
+        {"$ref": "#/$defs/integerColumn"},
+        {"$ref": "#/$defs/aliasRef"},
+        {
+          "type": "object",
+          "required": ["column"],
+          "properties": {"column": {"$ref": "#/$defs/numericResult"}},
+          "not": {"required": ["op"]}
+        },
+        {
+          "type": "object",
+          "required": ["value"],
+          "properties": {"value": {"type": "number"}},
+          "not": {"required": ["op"]}
+        },
+        {
+          "type": "object",
+          "required": ["query"],
+          "properties": {"query": {"properties": {"select": {"items": {"$ref": "#/$defs/numericResult"}}}}}
+        },
+        {"type": "object", "required": ["count"]}
+      ]
+    },
+    "uuidResult": {
+      "anyOf": [
+        {"const": "*"},
+        {"$ref": "#/$defs/uuidColumn"},
+        {"$ref": "#/$defs/aliasRef"},
+        {
+          "type": "object",
+          "required": ["column"],
+          "properties": {"column": {"$ref": "#/$defs/uuidResult"}},
+          "not": {"required": ["op"]}
+        },
+        {
+          "type": "object",
+          "required": ["query"],
+          "properties": {"query": {"properties": {"select": {"items": {"$ref": "#/$defs/uuidResult"}}}}}
+        }
+      ]
+    },
+    "timestampResult": {
+      "anyOf": [
+        {"const": "*"},
+        {"$ref": "#/$defs/timestampColumn"},
+        {"$ref": "#/$defs/aliasRef"},
+        {
+          "type": "object",
+          "required": ["column"],
+          "properties": {"column": {"$ref": "#/$defs/timestampResult"}},
+          "not": {"required": ["op"]}
+        },
+        {
+          "type": "object",
+          "required": ["query"],
+          "properties": {"query": {"properties": {"select": {"items": {"$ref": "#/$defs/timestampResult"}}}}}
+        }
+      ]
+    },
+    "numericSubquery": {
+      "$ref": "#/$defs/subquery",
+      "properties": {"query": {"properties": {"select": {"items": {"$ref": "#/$defs/numericResult"}}}}}
+    },
+    "selectQuery": {
+      "type": "object",
+      "properties": {
+        "select": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "anyOf": [
+              {"const": "*"},
+              {"$ref": "#/$defs/expression"},
+              {
+                "type": "object",
+                "properties": {"column": {"$ref": "#/$defs/expression"}, "as": {"$ref": "#/$defs/name"}},
+                "required": ["column", "as"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "from": {"$ref": "#/$defs/source"},
+        "distinct": {"type": "boolean"},
+        "join": {
+          "description": "Each item adds one JOIN ... ON, in array order.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {"from": {"$ref": "#/$defs/source"}, "on": {"$ref": "#/$defs/filter"}},
+            "required": ["from", "on"],
+            "additionalProperties": false
+          }
+        },
+        "where": {"$ref": "#/$defs/filter"},
+        "order": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {"column": {"$ref": "#/$defs/expression"}, "direction": {"enum": ["asc", "desc"]}},
+            "required": ["column"],
+            "additionalProperties": false
+          }
+        },
+        "limit": {
+          "anyOf": [
+            {"$ref": "#/$defs/rowLimit"},
+            {
+              "type": "object",
+              "properties": {"value": {"$ref": "#/$defs/rowLimit"}},
+              "required": ["value"],
+              "additionalProperties": false
+            },
+            {"$ref": "#/$defs/integerColumn"},
+            {
+              "type": "object",
+              "properties": {"column": {"$ref": "#/$defs/integerColumn"}},
+              "required": ["column"],
+              "additionalProperties": false
+            },
+            {"$ref": "#/$defs/aliasRef"},
+            {"$ref": "#/$defs/numericSubquery"}
+          ]
+        }
+      },
+      "required": ["select"],
+      "additionalProperties": false,
+      "dependentRequired": {"join": ["from"]},
+      "if": {"properties": {"select": {"contains": {"const": "*"}}}},
+      "then": {"required": ["from"]}
+    },
+    "outerOutputColumn": {
+      "enum": ["id", "first_name", "last_name", "phone", "email", "sms_consent", "email_consent",
+               "users.id", "users.first_name", "users.last_name", "users.phone", "users.email", "users.sms_consent", "users.email_consent"]
+    },
+    "outer": {
+      "if": {"required": ["distinct"], "properties": {"distinct": {"const": true}}},
+      "then": {"properties": {"order": {"items": {"properties": {"column": {
+        "anyOf": [
+          {"$ref": "#/$defs/outerOutputColumn"},
+          {"$ref": "#/$defs/columnRef", "properties": {"column": {"$ref": "#/$defs/outerOutputColumn"}}},
+          {"$ref": "#/$defs/aliasRef"}
+        ]
+      }}}}}},
+      "allOf": [
+        {"$ref": "#/$defs/selectQuery"},
+        {
+          "properties": {
+            "select": {
+              "const": [
+                "users.id", "users.first_name", "users.last_name", "users.phone", "users.email",
+                "users.sms_consent", "users.email_consent"
+              ]
+            },
+            "from": {"const": "users"},
+            "limit": {
+              "anyOf": [
+                {"$ref": "#/$defs/rowLimit"},
+                {
+                  "type": "object",
+                  "properties": {"value": {"$ref": "#/$defs/rowLimit"}},
+                  "required": ["value"],
+                  "additionalProperties": false
+                },
+                {"$ref": "#/$defs/numericSubquery"}
+              ]
+            },
+            "order": {"items": {"properties": {"column": {"$ref": "#/$defs/countExpression"}}}}
+          },
+          "required": ["from"]
+        }
+      ]
+    }
+  }
+}
