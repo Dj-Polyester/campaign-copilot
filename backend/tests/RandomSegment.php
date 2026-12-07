@@ -13,12 +13,13 @@ final class RandomSegment
     // Index foreign-key column pairs by the two tables they connect.
     private array $relations = [];
 
+    /** Load table columns, types, rows, sample values, and foreign keys from the test fixture. */
     public function __construct(PDO $db)
     {
         $columns = $db->query(<<<'SQL'
             SELECT c.table_name, c.column_name, c.udt_name
             FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema, table_name)
-            WHERE c.table_schema = 'public' AND t.table_type = 'BASE TABLE'
+            WHERE c.table_schema = 'public' AND c.table_name IN ('users', 'products', 'user_events')
             ORDER BY c.table_name, c.ordinal_position
             SQL);
         foreach ($columns as $col) {
@@ -53,18 +54,23 @@ final class RandomSegment
         foreach ($keys as $key) {
             $a = $key['src'];
             $b = $key['dst'];
+            if (!isset($this->rows[$a], $this->rows[$b])) {
+                continue;
+            }
             $pair = [$a . '.' . $key['src_col'], $b . '.' . $key['dst_col']];
             $this->relations[$a][$b][] = $pair;
             $this->relations[$b][$a][] = $pair;
         }
     }
 
+    /** Return qualified fixture columns belonging to the given tables. */
     private function columns(array $tables): array
     {
         return array_keys(array_filter($this->types, fn($name) =>
             in_array(explode('.', $name, 2)[0], $tables, true), ARRAY_FILTER_USE_KEY));
     }
 
+    /** Generate a type-compatible comparison using a column visible in the current scope. */
     private function leaf(array $scope): array
     {
         $columns = $this->columns($scope);
@@ -91,6 +97,7 @@ final class RandomSegment
     }
 
     // Scope determines which columns are visible. Root is the FROM table used to correlate a count.
+    /** Generate a bounded predicate tree, optionally including a correlated subquery. */
     private function predicate(array $scope, string $root, int $depth): array
     {
         if (!branch($depth)) {
@@ -115,18 +122,35 @@ final class RandomSegment
         $link = ['column' => $pair[0], 'op' => '=', 'value' => ['column' => $pair[1]]];
         // Start a separate scope for the count so its joins do not expand the parent query.
         $inner = [$from];
-        $query = ['select' => ['count' => '*'], 'from' => $from, 'where' => $link];
+        $query = ['select' => [['count' => '*']], 'from' => $from, 'where' => $link];
         $this->joins($query, $inner, $depth + 1, [$root]);
         if (branch($depth + 1)) {
-            $query['select']['count'] = ['distinct' => pick($this->columns($inner))];
+            $query['select'][0]['count'] = ['distinct' => pick($this->columns($inner))];
         }
         if (branch($depth + 1)) {
             $query['where'] = ['and' => [$link, $this->predicate([...$inner, $root], $from, $depth + 2)]];
         }
-        return ['query' => $query, 'op' => pick(['=', '<', '>']), 'value' => mt_rand(0, count($this->rows[$from]))];
+        if (branch($depth + 1)) {
+            $query['select'] = ["$from.id", pick($this->columns([$from]))];
+            $query['order'] = [['column' => "$from.id", 'direction' => 'asc']];
+            $query['limit'] = mt_rand(0, 3);
+            return ['column' => ['query' => ['select' => [['count' => '*']], 'from' => ['query' => $query]]], 'op' => '>', 'value' => 0];
+        }
+        if (coin()) {
+            $id = "$from.id";
+            $query['select'] = [coin() ? ['column' => $id, 'as' => 'matched_id'] : $id];
+            $query['order'] = [['column' => isset($query['select'][0]['as']) ? ['as' => 'matched_id'] : $id, 'direction' => pick(['asc', 'desc'])]];
+            $query['limit'] = 1;
+            return ['column' => ['query' => $query], 'op' => '>', 'value' => 0];
+        }
+        if (coin()) {
+            $query['select'][0] = ['column' => $query['select'][0], 'as' => 'match_count'];
+        }
+        return ['column' => ['query' => $query], 'op' => pick(['=', '<', '>']), 'value' => mt_rand(0, count($this->rows[$from]))];
     }
 
     // Append joins to the caller’s query and local table list by reference.
+    /** Append generated JOIN clauses and extend the caller's visible table list. */
     private function joins(array &$query, array &$local, int $depth, array $outer = []): void
     {
         while (branch($depth)) {
@@ -138,10 +162,11 @@ final class RandomSegment
             // Expose the new table before generating its ON condition.
             $local[] = $table;
             $depth++;
-            $query['join'][] = ['table' => $table, 'on' => $this->predicate([...$outer, ...$local], $query['from'], $depth)];
+            $query['join'][] = ['from' => $table, 'on' => $this->predicate([...$outer, ...$local], $query['from'], $depth)];
         }
     }
 
+    /** Generate a segment with the fixed users projection and randomized optional clauses. */
     public function generate(): array
     {
         $query = ['from' => 'users', 'select' => [
