@@ -1,0 +1,364 @@
+{
+    "1": {
+        "brief": "Yeni koleksiyonumuzu bütün kullanıcılarımıza tek cümleyle duyur.",
+        "Claude output": {
+            "segment": {
+                "select": [
+                    "users.id",
+                    "users.first_name",
+                    "users.last_name",
+                    "users.phone",
+                    "users.email",
+                    "users.sms_consent",
+                    "users.email_consent"
+                ],
+                "from": "users"
+            },
+            "subject": "{{first_name}} {{last_name}}, yeni koleksiyonumuzu keşfetmeye hazır mısın?",
+            "message": "Merhaba {{first_name}}, yeni koleksiyonumuz şimdi yayında — hemen keşfet!"
+        },
+        "passed": true
+    },
+    "2": {
+        "brief": "Ankara’da yaşayanlara hafta sonu indirimini duyur. Kısa bir davet yaz.",
+        "Claude output": {
+            "segment": {
+                "select": [
+                    "users.id",
+                    "users.first_name",
+                    "users.last_name",
+                    "users.phone",
+                    "users.email",
+                    "users.sms_consent",
+                    "users.email_consent"
+                ],
+                "from": "users",
+                "where": {
+                    "column": "city",
+                    "op": "=",
+                    "value": "Ankara"
+                }
+            },
+            "subject": "{{first_name}}, bu hafta sonu özel indirimler sizi bekliyor! 🎉",
+            "message": "Merhaba {{first_name}} {{last_name}}! 🛍️ Bu hafta sonu Ankara'ya özel indirimlerimiz başlıyor. Fırsatları kaçırmayın, hemen keşfedin!"
+        },
+        "passed": true
+    },
+    "3": {
+        "brief": "İzmir veya Bursa’da oturan müşterilere yaz fırsatlarını hatırlat.",
+        "Claude output": {
+            "segment": {
+                "select": [
+                    "users.id",
+                    "users.first_name",
+                    "users.last_name",
+                    "users.phone",
+                    "users.email",
+                    "users.sms_consent",
+                    "users.email_consent"
+                ],
+                "from": "users",
+                "where": {
+                    "or": [
+                        {
+                            "column": "city",
+                            "op": "=",
+                            "value": "İzmir"
+                        },
+                        {
+                            "column": "city",
+                            "op": "=",
+                            "value": "Bursa"
+                        }
+                    ]
+                }
+            },
+            "subject": "{{first_name}} {{last_name}}, Yaz Fırsatlarını Kaçırma! ☀️",
+            "message": "Merhaba {{first_name}} {{last_name}}! ☀️ Yaz fırsatları sizi bekliyor. Hemen keşfedin!"
+        },
+        "passed": true
+    },
+    "4": {
+        "brief": "SMS ve e-posta izinlerinin ikisini de vermiş kişilere teşekkür et.",
+        "Claude output": {
+            "segment": {
+                "select": [
+                    "users.id",
+                    "users.first_name",
+                    "users.last_name",
+                    "users.phone",
+                    "users.email",
+                    "users.sms_consent",
+                    "users.email_consent"
+                ],
+                "from": "users",
+                "where": {
+                    "and": [
+                        {
+                            "column": "users.sms_consent"
+                        },
+                        {
+                            "column": "users.email_consent"
+                        }
+                    ]
+                }
+            },
+            "subject": "Teşekkürler {{first_name}} {{last_name}}, seninle iletişimde olmaktan mutluluk duyuyoruz!",
+            "message": "Merhaba {{first_name}} {{last_name}}, bize olan güvenin için teşekkürler! Sana özel fırsatları kaçırma. 🎉"
+        },
+        "passed": true
+    },
+    "5": {
+        "brief": "Geçmişte en az bir satın alma tamamlamış kişileri yeni kampanyamıza davet et.",
+        "Claude output": {
+            "segment": {
+                "select": [
+                    "users.id",
+                    "users.first_name",
+                    "users.last_name",
+                    "users.phone",
+                    "users.email",
+                    "users.sms_consent",
+                    "users.email_consent"
+                ],
+                "from": "users",
+                "where": {
+                    "column": {
+                        "query": {
+                            "select": [
+                                {
+                                    "count": "*"
+                                }
+                            ],
+                            "from": "user_events",
+                            "where": {
+                                "and": [
+                                    {
+                                        "column": "user_events.user_id",
+                                        "op": "=",
+                                        "value": {
+                                            "column": "users.id"
+                                        }
+                                    },
+                                    {
+                                        "column": "user_events.event_type",
+                                        "op": "=",
+                                        "value": "purchase_completed"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "op": ">",
+                    "value": 0
+                }
+            },
+            "subject": "{{first_name}}, sizi yeni kampanyamıza davet ediyoruz! 🎉",
+            "message": "Merhaba {{first_name}} {{last_name}}, yeni kampanyamız sizi bekliyor! Özel fırsatları kaçırmayın. Hemen göz atın! 🛍️"
+        },
+        "passed": true
+    },
+    "6": {
+        "brief": "Sepete ürün ekleme olayı olan ve hiç satın alma olayı olmayan kullanıcılara kısa bir hatırlatma yaz.",
+        "Claude output": {
+            "segment": {
+                "select": [
+                    "users.id",
+                    "users.first_name",
+                    "users.last_name",
+                    "users.phone",
+                    "users.email",
+                    "users.sms_consent",
+                    "users.email_consent"
+                ],
+                "from": "users",
+                "where": {
+                    "and": [
+                        {
+                            "column": {
+                                "query": {
+                                    "select": [
+                                        {
+                                            "count": "*"
+                                        }
+                                    ],
+                                    "from": "user_events",
+                                    "where": {
+                                        "and": [
+                                            {
+                                                "column": "user_id",
+                                                "op": "=",
+                                                "value": {
+                                                    "column": "users.id"
+                                                }
+                                            },
+                                            {
+                                                "column": "event_type",
+                                                "op": "=",
+                                                "value": "cart_added"
+                                            }
+                                        ]
+                                    }
+                                }
+                            },
+                            "op": ">",
+                            "value": 0
+                        },
+                        {
+                            "column": {
+                                "query": {
+                                    "select": [
+                                        {
+                                            "count": "*"
+                                        }
+                                    ],
+                                    "from": "user_events",
+                                    "where": {
+                                        "and": [
+                                            {
+                                                "column": "user_id",
+                                                "op": "=",
+                                                "value": {
+                                                    "column": "users.id"
+                                                }
+                                            },
+                                            {
+                                                "column": "event_type",
+                                                "op": "=",
+                                                "value": "purchase_completed"
+                                            }
+                                        ]
+                                    }
+                                }
+                            },
+                            "op": "=",
+                            "value": 0
+                        }
+                    ]
+                }
+            },
+            "subject": "{{first_name}}, sepetindeki ürünler seni bekliyor! 🛒",
+            "message": "Merhaba {{first_name}} {{last_name}}, sepetinde ürünler bekleniyor! Hemen tamamla, stoklar sınırlı. 🛒"
+        },
+        "passed": true
+    },
+    "7": {
+        "brief": "Ürün adı tam olarak Kalem olan ürünü görüntülemiş kişilere okul fırsatlarını duyur.",
+        "Claude output": {
+            "segment": {
+                "select": [
+                    "users.id",
+                    "users.first_name",
+                    "users.last_name",
+                    "users.phone",
+                    "users.email",
+                    "users.sms_consent",
+                    "users.email_consent"
+                ],
+                "from": "users",
+                "join": [
+                    {
+                        "from": {
+                            "table": "user_events",
+                            "as": "ue"
+                        },
+                        "on": {
+                            "column": {
+                                "as": "ue.user_id"
+                            },
+                            "op": "=",
+                            "value": {
+                                "column": "users.id"
+                            }
+                        }
+                    },
+                    {
+                        "from": {
+                            "table": "products",
+                            "as": "p"
+                        },
+                        "on": {
+                            "column": {
+                                "as": "p.id"
+                            },
+                            "op": "=",
+                            "value": {
+                                "column": {
+                                    "as": "ue.product_id"
+                                }
+                            }
+                        }
+                    }
+                ],
+                "where": {
+                    "and": [
+                        {
+                            "column": {
+                                "as": "p.product_name"
+                            },
+                            "op": "=",
+                            "value": "Kalem"
+                        },
+                        {
+                            "column": {
+                                "as": "ue.event_type"
+                            },
+                            "op": "=",
+                            "value": "cart_added"
+                        }
+                    ]
+                }
+            },
+            "subject": "{{first_name}} {{last_name}}, Okul Fırsatları Sizi Bekliyor! 🎒",
+            "message": "Merhaba {{first_name}} {{last_name}}! Okula dönüş fırsatlarını kaçırmayın. Kalem ve daha fazlası için şimdi tıklayın! 🎓"
+        },
+        "passed": false
+    },
+    "8": {
+        "brief": "Hiçbir etkinlik kaydı bulunmayan İstanbul sakinlerine hoş geldin mesajı gönder.",
+        "Claude output": {
+            "segment": {
+                "select": [
+                    "users.id",
+                    "users.first_name",
+                    "users.last_name",
+                    "users.phone",
+                    "users.email",
+                    "users.sms_consent",
+                    "users.email_consent"
+                ],
+                "from": "users",
+                "where": {
+                    "and": [
+                        {
+                            "column": "city",
+                            "op": "=",
+                            "value": "İstanbul"
+                        },
+                        {
+                            "not": {
+                                "query": {
+                                    "select": [
+                                        "user_id"
+                                    ],
+                                    "from": "user_events",
+                                    "where": {
+                                        "column": "user_events.user_id",
+                                        "op": "=",
+                                        "value": {
+                                            "column": "users.id"
+                                        }
+                                    },
+                                    "limit": 1
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "subject": "Hoş geldin, {{first_name}}! Seni aramızda görmekten mutluyuz 🎉",
+            "message": "Merhaba {{first_name}} {{last_name}}! Sizi aramızda görmekten mutluluk duyuyoruz. Hemen keşfetmeye başlayın! 🎉"
+        },
+        "passed": false
+    }
+}
