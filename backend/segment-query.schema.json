@@ -145,8 +145,8 @@
         {"properties": {"column": {"$ref": "#/$defs/timestampResult"}, "value": {"$ref": "#/$defs/timestampResult"}}}
       ]
     },
-    "pair": {"type": "array", "items": {"$ref": "#/$defs/condition"}, "minItems": 2, "maxItems": 2},
-    "filterPair": {"type": "array", "items": {"$ref": "#/$defs/filter"}, "minItems": 2, "maxItems": 2},
+    "conditions": {"type": "array", "items": {"$ref": "#/$defs/condition"}, "minItems": 2},
+    "filters": {"type": "array", "items": {"$ref": "#/$defs/filter"}, "minItems": 2},
     "filterOperand": {
       "anyOf": [
         {"$ref": "#/$defs/scalar"},
@@ -166,8 +166,8 @@
         {
           "type": "object",
           "properties": {
-            "and": {"$ref": "#/$defs/filterPair"},
-            "or": {"$ref": "#/$defs/filterPair"},
+            "and": {"$ref": "#/$defs/filters"},
+            "or": {"$ref": "#/$defs/filters"},
             "not": {"$ref": "#/$defs/filter"}
           },
           "minProperties": 1,
@@ -215,7 +215,7 @@
         },
         {
           "type": "object",
-          "properties": {"and": {"$ref": "#/$defs/pair"}, "or": {"$ref": "#/$defs/pair"}, "not": {"$ref": "#/$defs/condition"}},
+          "properties": {"and": {"$ref": "#/$defs/conditions"}, "or": {"$ref": "#/$defs/conditions"}, "not": {"$ref": "#/$defs/condition"}},
           "minProperties": 1,
           "maxProperties": 1,
           "additionalProperties": false

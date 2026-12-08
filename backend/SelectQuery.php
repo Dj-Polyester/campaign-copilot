@@ -193,8 +193,9 @@ final class SelectQuery
         }
         foreach (['and', 'or'] as $key) {
             if (isset($value->$key)) {
-                [$left, $right] = $value->$key;
-                return '(' . $this->expr($left) . ' ' . strtoupper($key) . ' ' . $this->expr($right) . ')';
+                // Compile every operand in order so all bound values match their placeholders.
+                $conditions = array_map($this->expr(...), $value->$key);
+                return '(' . implode(' ' . strtoupper($key) . ' ', $conditions) . ')';
             }
         }
         if (isset($value->not)) {
