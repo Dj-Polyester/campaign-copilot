@@ -4,8 +4,8 @@
   "type": "object",
   "properties": {
     "segment": { "$ref": "segment-query.schema.json" },
-    "subject": { "type": "string", "description": "Email subject template." },
-    "message": { "type": "string", "minLength": 1, "description": "Message template for SMS and email." }
+    "subject": { "type": "string", "maxLength": 80, "description": "Email subject template." },
+    "message": { "type": "string", "minLength": 1, "maxLength": 160, "description": "Message template for SMS and email." }
   },
   "required": ["segment", "subject", "message"],
   "additionalProperties": false
