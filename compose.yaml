@@ -28,7 +28,10 @@ services:
       PGPASSWORD: insider_dev
     command: ["php", "send.php", "worker"]
   web:
-    build: ./backend
+    build:
+      context: ./frontend
+      additional_contexts:
+        backend_image: service:worker
     depends_on:
       postgres:
         condition: service_healthy
@@ -37,6 +40,7 @@ services:
       PGUSER: insider
       PGPASSWORD: insider_dev
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLAUDE_DRAFT_MAX_ATTEMPTS: ${CLAUDE_DRAFT_MAX_ATTEMPTS:-3}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
       ANTHROPIC_MESSAGES_URL: ${ANTHROPIC_MESSAGES_URL:-}
       ANTHROPIC_API_VERSION: ${ANTHROPIC_API_VERSION:-}
@@ -46,7 +50,6 @@ services:
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8080"
     volumes:
-      - ./frontend:/web:ro
       - ./database/init/04-drafts.sql:/app/drafts.sql:ro
     command:
       - sh

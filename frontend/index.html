@@ -45,21 +45,18 @@
                                 @click="generate">{{busy?'Taslak hazırlanıyor…':'Taslak oluştur'}} <span
                                     aria-hidden="true">↗</span></button>
                         </section>
-                        <section class="card" v-if="audience">
+                        <section class="card" v-if="busy || audience">
                             <div class="cardhead">
                                 <h2>Mesajları düzenle</h2><span class="tag">{{busy?'Üretiliyor':'Taslak'}}</span>
                             </div>
-                            <label for="sms">SMS <small>{{length(sms)}} / 160</small></label><textarea id="sms" rows="3"
-                                v-model="sms" :disabled="busy||approving"></textarea>
-                            <label for="subject">E-posta konusu <small>{{length(subject)}} / 80</small></label><input
-                                id="subject" v-model="subject" :disabled="busy||approving">
-                            <label for="email">E-posta gövdesi</label><textarea id="email" rows="4" v-model="email"
-                                :disabled="busy||approving"></textarea>
+                            <label for="subject">E-posta konusu <small>{{length(subject)}} / 80</small></label>
+                            <input id="subject" type="text" :value="subject" @input="editCopy($event, 80)" :disabled="busy||approving">
+                            <label for="message">SMS ve e-posta metni <small>{{length(message)}} / 160</small></label>
+                            <textarea id="message" rows="4" :value="message" @input="editCopy($event, 160)" :disabled="busy||approving"></textarea>
                             <details>
                                 <summary>Kişiselleştirilmiş önizleme</summary>
-                                <p>Örnek alıcı · Deniz Kaya</p><strong>SMS</strong>
-                                <p class="copy">{{personalize(sms)}}</p><strong>{{personalize(subject)}}</strong>
-                                <p class="copy">{{personalize(email)}}</p>
+                                <p>Örnek alıcı · Deniz Kaya</p><strong>{{personalize(subject)}}</strong>
+                                <p class="copy">{{personalize(message)}}</p>
                             </details>
                             <p class="muted" v-if="draft && brief !== generatedBrief">Brief değişti. Onaylamak için yeni
                                 taslak oluştur.</p>
@@ -69,6 +66,8 @@
                                     başlar.</small><button class="primary" :disabled="!canApprove"
                                     @click="approve">{{approving?'Onaylanıyor…':'Onayla ve gönder'}}</button></div>
                         </section>
+                        <record-table v-if="draft && brief === generatedBrief" :key="draft" title="Gönderim yapılabilecek kullanıcılar"
+                            :columns="recipientColumns" :path="'/api/drafts/'+draft+'/recipients'"></record-table>
                     </div>
                     <aside class="card audience">
                         <div class="cardhead">
@@ -178,7 +177,7 @@
             </div>
         </section>
     </template>
-    <script type="module" src="/app.js"></script>
+    <script type="module" src="/app.ts"></script>
 </body>
 
 </html>
