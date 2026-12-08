@@ -1,6 +1,0 @@
-# Only the isolated browser tests mount the mock model and use the test HTTP entry point.
-services:
-  web:
-    volumes:
-      - ./backend/tests:/app/tests:ro
-    command: ["php", "-d", "output_buffering=0", "-S", "0.0.0.0:8080", "-t", "/web", "/app/tests/router.php"]

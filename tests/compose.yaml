@@ -1,0 +1,14 @@
+# Install the small deterministic seed only in the disposable test project.
+services:
+  postgres:
+    volumes:
+      - ./backend/tests/query-seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+  web:
+    environment:
+      ANTHROPIC_API_KEY: ""
+      CLAUDE_DRAFT_MAX_ATTEMPTS: 3
+    volumes:
+      - ./backend/tests:/app/tests:ro
+      - ./backend/tests/output:/app/tests/output
+      - ./database/tests:/app/db-tests:ro
+    command: ["php", "-d", "output_buffering=0", "-S", "0.0.0.0:8080", "-t", "/web", "/app/tests/router.php"]

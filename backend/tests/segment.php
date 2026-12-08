@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/support.php';
 
 /** Check valid and invalid segment shapes against the compiler and the PostgreSQL test database. */
 function checkPostgresSegments(PDO $db, SelectQuery $compiler): void
@@ -47,6 +48,8 @@ function checkPostgresSegments(PDO $db, SelectQuery $compiler): void
     // These errors must be caught by the schema before PostgreSQL plans the SQL.
     $schemaInvalid = [
         ['query' => $base],
+        ['where' => ['and' => [$compare('users.id')]]],
+        ['where' => ['or' => []]],
         ['where' => ['not' => ['column' => 'users.city']]],
         ['where' => $sub($count)],
         ['where' => $compare($linked, true)],
@@ -61,8 +64,16 @@ function checkPostgresSegments(PDO $db, SelectQuery $compiler): void
         ['where' => $compare(['query' => ['select' => ['*']]])],
         ['where' => $compare(['query' => ['select' => ['*'], 'from' => 'products']])],
     ];
+    // Later operands must change the actual recipients for both WHERE and JOIN predicates.
+    $recipientCases = [
+        [['where' => ['and' => [$compare('users.id', 100), $compare('users.id', 105, '<'),
+            $compare('users.city', 'İstanbul', '='), $compare('users.id', 101)]]], [103]],
+        [['distinct' => true, 'join' => [['from' => 'products', 'on' => ['or' => [
+            $compare('users.id', 101, '='), $compare('users.id', 102, '='), $compare('users.id', 103, '='),
+        ]]]]], [101, 102, 103]],
+    ];
     // Count completed cases, including expected rejections, even when a later case fails.
-    $total = count($schemaInvalid) + count($valid) + count($invalid);
+    $total = count($schemaInvalid) + count($valid) + count($invalid) + count($recipientCases);
     $passed = 0;
     register_shutdown_function(static function () use (&$passed, $total): void {
         echo "Segment sorguları: $passed/$total\n";
@@ -87,6 +98,15 @@ function checkPostgresSegments(PDO $db, SelectQuery $compiler): void
         $stmt->closeCursor();
         $passed++;
     }
+    foreach ($recipientCases as [$clauses, $expectedIds]) {
+        [$sql, $params] = $compiler->compileSelect(json_encode($base + $clauses, JSON_THROW_ON_ERROR));
+        $stmt = $db->prepare($sql);
+        $stmt->execute($params);
+        $ids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        sort($ids);
+        if ($ids !== $expectedIds) throw new RuntimeException('Logical operands selected unexpected recipients');
+        $passed++;
+    }
     foreach ($invalid as $clauses) {
         $json = json_encode($base + $clauses, JSON_THROW_ON_ERROR);
         try {
@@ -104,3 +124,6 @@ function checkPostgresSegments(PDO $db, SelectQuery $compiler): void
         throw new RuntimeException('Invalid segment compiled: ' . $json);
     }
 }
+
+checkPostgresSegments($db, new SelectQuery($db));
+api('drafts', ['brief' => 'invalid segment'], 422);

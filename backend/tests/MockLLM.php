@@ -7,7 +7,7 @@ final class MockLLM
      * Generate a segment, email subject, and message from a supported Turkish campaign brief.
      * @throws InvalidArgumentException If the brief is unsupported or its discount or time window is zero.
      */
-    public function generate(string $brief): array
+    public function generate(string $brief, ?callable $onContent = null, ?callable $onSegment = null): array
     {
         $cities = 'İstanbul|Ankara|İzmir|Bursa|Antalya|Adana|Konya|Eskişehir|Gaziantep|Samsun';
         $brief = str_replace('’', "'", trim($brief));
@@ -57,12 +57,21 @@ final class MockLLM
                 ['column' => $count('purchase_completed'), 'op' => '=', 'value' => 0],
             ]]]];
         }
-        return [
+        $proposal = [
             'segment' => $segment,
             'subject' => $discount ? "Sepetine özel %$discount indirim" : 'Yeni sezonu keşfet',
             'message' => $discount
                 ? "Merhaba {{first_name}}, sepetin seni bekliyor! %$discount indirimle favorilerini keşfet."
                 : 'Merhaba {{first_name}}, yeni sezon geldi! Senin için seçtiğimiz ürünlere göz at.',
         ];
+        // Simulate incremental provider output for keyless HTTP and browser tests.
+        if ($onSegment !== null) $onSegment(json_decode(json_encode($segment, JSON_THROW_ON_ERROR)));
+        if ($onContent !== null) {
+            // Deliver a whole subject and split the message mid-word without timing gaps.
+            $onContent('subject', $proposal['subject']);
+            $onContent('message', substr($proposal['message'], 0, 3));
+            $onContent('message', substr($proposal['message'], 3));
+        }
+        return $proposal;
     }
 }

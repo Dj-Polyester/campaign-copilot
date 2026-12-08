@@ -47,9 +47,7 @@ $db = new PDO(getenv('PG_DSN'), getenv('PGUSER'), getenv('PGPASSWORD'), [
 ]);
 // Small fixtures do not benefit from PostgreSQL JIT compilation.
 $db->exec('SET jit = off');
-require_once __DIR__ . '/segment-postgres.php';
 $compiler = new SelectQuery($db);
-checkPostgresSegments($db, $compiler);
 $fixture = new RandomSegment($db);
 $responses = new RandomCampaignResponses($fixture);
 $reference = new SegmentReference($db, $fixture);
