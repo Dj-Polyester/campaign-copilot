@@ -106,7 +106,7 @@
             "subject": "Teşekkürler {{first_name}} {{last_name}}, seninle iletişimde olmaktan mutluluk duyuyoruz!",
             "message": "Merhaba {{first_name}} {{last_name}}, bize olan güvenin için teşekkürler! Sana özel fırsatları kaçırma. 🎉"
         },
-        "passed": true
+        "passed": false
     },
     "5": {
         "brief": "Geçmişte en az bir satın alma tamamlamış kişileri yeni kampanyamıza davet et.",
